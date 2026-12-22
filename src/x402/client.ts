@@ -1,17 +1,36 @@
 import crypto from "crypto";
 import { X402PaymentRequirement, X402Receipt } from "../types";
 
+/**
+ * Handles x402 payment challenges and receipts for private mempool requests.
+ *
+ * The handler parses `WWW-Authenticate` challenge headers, creates HMAC-signed
+ * receipts for a configured payer account, and performs payee-side receipt
+ * validation.
+ */
 export class X402PaymentHandler {
   private readonly privateKey: string;
   public readonly accountAddress: string;
 
+  /**
+   * @param privateKey Secret used as the HMAC key when signing receipts.
+   * @param accountAddress Payer address embedded in generated receipts.
+   */
   constructor(privateKey: string, accountAddress: string) {
     this.privateKey = privateKey;
     this.accountAddress = accountAddress;
   }
 
   /**
-   * Parse WWW-Authenticate header from HTTP 402 Payment Required response
+   * Parse a `WWW-Authenticate` header from an HTTP 402 Payment Required response.
+   *
+   * Expected header fields are comma-separated `key=value` pairs. Supported
+   * keys are `payee`, `amount`, `token`, `nonce`, and `expiry`; unknown keys are
+   * ignored. Defaults are applied for `scheme`, `chainId`, and `network`.
+   *
+   * @param headerValue Raw `WWW-Authenticate` header value.
+   * @returns Parsed payment requirement. Callers should validate required fields
+   *   before using the result.
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
     const parts = headerValue.split(",").map((s) => s.trim());
@@ -34,7 +53,14 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Generates a signed cryptographic receipt satisfying the x402 challenge
+   * Generate a signed cryptographic receipt satisfying an x402 challenge.
+   *
+   * The receipt ID and timestamp are generated fresh for each call. The HMAC
+   * signature covers `receiptId`, payer, payee, amount, nonce, and timestamp.
+   *
+   * @param req Payment requirement previously parsed from a challenge.
+   * @returns Receipt containing the payer address, payment terms, timestamp, and
+   *   HMAC signature.
    */
   public generateReceipt(req: X402PaymentRequirement): X402Receipt {
     const receiptId = `rcpt_${crypto.randomBytes(12).toString("hex")}`;
@@ -53,7 +79,15 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Verifies receipt authenticity on payee side
+   * Verify receipt authenticity on the payee side.
+   *
+   * Checks that the receipt payee matches the requirement (case-insensitive),
+   * that the receipt amount covers the required amount, that the requirement has
+   * not expired, and that a signature is present.
+   *
+   * @param receipt Receipt produced by the payer.
+   * @param req Payment requirement the receipt should satisfy.
+   * @returns `true` when the receipt passes the checks above; otherwise `false`.
    */
   public verifyReceipt(receipt: X402Receipt, req: X402PaymentRequirement): boolean {
     if (receipt.payee.toLowerCase() !== req.payee.toLowerCase()) return false;
