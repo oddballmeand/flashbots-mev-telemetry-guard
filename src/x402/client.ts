@@ -85,6 +85,10 @@ export class X402PaymentHandler {
    * that the receipt amount covers the required amount, that the requirement has
    * not expired, and that a signature is present.
    *
+   * Note: this method performs structural and expiry checks only; it does not
+   * recompute the HMAC signature. Callers requiring cryptographic verification
+   * must validate the signature separately.
+   *
    * @param receipt Receipt produced by the payer.
    * @param req Payment requirement the receipt should satisfy.
    * @returns `true` when the receipt passes the checks above; otherwise `false`.
