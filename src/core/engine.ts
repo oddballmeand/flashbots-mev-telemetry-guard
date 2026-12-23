@@ -21,8 +21,23 @@ export class FlashbotsMevTelemetryGuard {
   }
 
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new TypeError("[FlashbotsMevTelemetryGuard] processOperation requires a non-null object payload");
+    }
+
+    let payloadStr: string;
+    try {
+      payloadStr = JSON.stringify(payload);
+    } catch (err) {
+      throw new TypeError(
+        `[FlashbotsMevTelemetryGuard] processOperation payload is not serializable: ${(err as Error).message}`
+      );
+    }
+    if (typeof payloadStr !== "string") {
+      throw new TypeError("[FlashbotsMevTelemetryGuard] processOperation payload serialized to a non-string value");
+    }
+
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
-    const payloadStr = JSON.stringify(payload);
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
 
     const record: ExecutionRecord = {
