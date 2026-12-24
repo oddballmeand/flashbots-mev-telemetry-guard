@@ -32,12 +32,14 @@
             |
             | 2. HTTP 402 Payment Required (WWW-Authenticate: x402 ...)
             v
-[ Client signs x402 Receipt (Kite Chain) ]
+[ Client signs x402 Receipt (Kite Chain, eip155:2368) ]
             |
             | 3. Retry with X-Payment-Receipt: <signature>
             v
 [ FlashbotsMevTelemetryGuard Verified Execution & State Anchor ]
 ```
+
+> **Header note:** the gateway expects the signed receipt in the `X-Payment-Receipt` header on the retry request. Requests without a valid receipt are rejected with the original 402 challenge.
 
 ---
 
