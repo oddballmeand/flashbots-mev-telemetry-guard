@@ -104,6 +104,14 @@ export interface ReceiptValidationResult {
 }
 
 /**
+ * Narrow a value to a string that contains at least one non-whitespace
+ * character. Shared by the boundary validators below.
+ */
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/**
  * Validate an x402 payment requirement before it is used to authorize a
  * private transaction. Performs defensive boundary checks only; it does not
  * verify on-chain settlement.
@@ -133,11 +141,11 @@ export function validatePaymentRequirement(
     errors.push("chainId must be a positive integer");
   }
 
-  if (typeof requirement.payee !== "string" || requirement.payee.trim().length === 0) {
+  if (!isNonEmptyString(requirement.payee)) {
     errors.push("payee must be a non-empty string");
   }
 
-  if (typeof requirement.tokenAddress !== "string" || requirement.tokenAddress.trim().length === 0) {
+  if (!isNonEmptyString(requirement.tokenAddress)) {
     errors.push("tokenAddress must be a non-empty string");
   }
 
@@ -145,7 +153,7 @@ export function validatePaymentRequirement(
     errors.push("amount must be a positive bigint");
   }
 
-  if (typeof requirement.nonce !== "string" || requirement.nonce.trim().length === 0) {
+  if (!isNonEmptyString(requirement.nonce)) {
     errors.push("nonce must be a non-empty string");
   }
 
@@ -167,39 +175,4 @@ export function validateReceipt(receipt: X402Receipt): ReceiptValidationResult {
   const errors: string[] = [];
 
   if (!receipt || typeof receipt !== "object") {
-    return { valid: false, errors: ["receipt must be an object"] };
-  }
-
-  if (typeof receipt.receiptId !== "string" || receipt.receiptId.trim().length === 0) {
-    errors.push("receiptId must be a non-empty string");
-  }
-
-  if (typeof receipt.payer !== "string" || receipt.payer.trim().length === 0) {
-    errors.push("payer must be a non-empty string");
-  }
-
-  if (typeof receipt.payee !== "string" || receipt.payee.trim().length === 0) {
-    errors.push("payee must be a non-empty string");
-  }
-
-  if (typeof receipt.amount !== "bigint" || receipt.amount <= 0n) {
-    errors.push("amount must be a positive bigint");
-  }
-
-  if (typeof receipt.signature !== "string" || receipt.signature.trim().length === 0) {
-    errors.push("signature must be a non-empty string");
-  }
-
-  if (!Number.isFinite(receipt.timestamp) || receipt.timestamp <= 0) {
-    errors.push("timestamp must be a positive finite number");
-  }
-
-  if (
-    receipt.blockNumber !== undefined &&
-    (!Number.isInteger(receipt.blockNumber) || receipt.blockNumber < 0)
-  ) {
-    errors.push("blockNumber must be a non-negative integer when provided");
-  }
-
-  return { valid: errors.length === 0, errors };
-}
+    return { valid: false, 
