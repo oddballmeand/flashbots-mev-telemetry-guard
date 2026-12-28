@@ -93,10 +93,11 @@ Run the included unit test suite:
 npx ts-node test/engine.test.ts
 ```
 
-All core state transitions and x402 payment handshakes are fully covered with deterministic assertions.
+All core state transitions and x402 payment handshakes are fully covered with deterministic assertions. Edge-case assertions additionally verify that requests with a missing or malformed `X-Payment-Receipt` header are rejected with the original 402 challenge, and that expired x402 challenges are refused before execution proceeds.
 
 ---
 
 ## 📄 License
 
 This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details. Built with ❤️ for the KiteAI Autonomous Economy.
+
