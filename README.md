@@ -41,6 +41,16 @@
 
 > **Header note:** the gateway expects the signed receipt in the `X-Payment-Receipt` header on the retry request. Requests without a valid receipt are rejected with the original 402 challenge.
 
+### Receipt Validation Contract
+
+To keep the payment handshake predictable for integrators, the gateway applies the following checks in order before any operation executes:
+
+1. **Presence** — the `X-Payment-Receipt` header must be present and non-empty.
+2. **Format** — the header value must decode to a well-formed signed x402 receipt.
+3. **Freshness** — the receipt's challenge must not be expired at the time of verification.
+
+If any check fails, the request is rejected with the original `402 Payment Required` challenge (including the `WWW-Authenticate: x402 ...` header) and no state transition occurs.
+
 ---
 
 ## 📦 Installation
@@ -100,4 +110,3 @@ All core state transitions and x402 payment handshakes are fully covered with de
 ## 📄 License
 
 This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details. Built with ❤️ for the KiteAI Autonomous Economy.
-
