@@ -22,6 +22,21 @@ export class X402PaymentHandler {
   }
 
   /**
+   * Parse an `amount` challenge field into a BigInt.
+   *
+   * @param value Raw amount value from the challenge header.
+   * @returns Parsed amount as a BigInt.
+   * @throws Error when the value is empty or not a valid integer string.
+   */
+  private parseAmount(value: string): bigint {
+    if (value.length === 0) {
+      throw new Error("x402 challenge amount is empty");
+    }
+
+    return BigInt(value);
+  }
+
+  /**
    * Parse a `WWW-Authenticate` header from an HTTP 402 Payment Required response.
    *
    * Expected header fields are comma-separated `key=value` pairs. Supported
@@ -43,7 +58,7 @@ export class X402PaymentHandler {
     for (const part of parts) {
       const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
       if (key === "payee") result.payee = val;
-      if (key === "amount") result.amount = BigInt(val);
+      if (key === "amount") result.amount = this.parseAmount(val);
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
       if (key === "expiry") result.expiry = parseInt(val, 10);
