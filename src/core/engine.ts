@@ -10,6 +10,18 @@ import { X402PaymentHandler } from "../x402/client";
  * operating on the Kite Network (chainId: 2368). Each processed operation is
  * hashed, assigned a unique identifier, and tracked in memory so callers can
  * audit payload digests and x402 payment verification status.
+ *
+ * Lifecycle and storage notes:
+ * - Records live only in the in-memory `records` map owned by this instance.
+ *   They are not persisted or shared across processes, so restarting the
+ *   process (or constructing a new guard) discards all prior records.
+ * - `payloadDigest` is a deterministic SHA-256 hex digest of the payload's
+ *   `JSON.stringify` output. Key ordering therefore affects the digest: two
+ *   semantically equal payloads with different key order produce different
+ *   digests.
+ * - Status is derived solely from receipt presence at processing time:
+ *   a supplied `receipt` yields `"VERIFIED"`, otherwise `"PENDING"`. Records
+ *   are never mutated after creation.
  */
 export class FlashbotsMevTelemetryGuard {
   private readonly config: AgentConfig;
@@ -18,6 +30,11 @@ export class FlashbotsMevTelemetryGuard {
 
   /**
    * Create a new guard instance bound to the given agent configuration.
+   *
+   * The constructor also initializes the x402 payment handler with the provided
+   * private key and the configured `accountAddress`, so the key must be valid
+   * for the agent's account. No network calls are made here; the guard starts
+   * with an empty record map.
    *
    * @param config - Agent configuration including `agentId` and `accountAddress`.
    * @param privateKey - Private key used to initialize the x402 payment handler.
@@ -30,6 +47,9 @@ export class FlashbotsMevTelemetryGuard {
   /**
    * Log initialization for the configured agent on the Kite Network.
    * Intended to be called once during startup before processing operations.
+   *
+   * This method only emits a startup log line; it performs no network or state
+   * changes. Calling it more than once is harmless but produces duplicate logs.
    */
   public initialize(): void {
     console.log(`[FlashbotsMevTelemetryGuard] Initialized for agent ${this.config.agentId} on Kite Network (chainId: 2368)`);
@@ -39,11 +59,13 @@ export class FlashbotsMevTelemetryGuard {
    * Process a single operation payload, hash it, and persist an execution record.
    *
    * The payload is serialized with `JSON.stringify` and hashed with SHA-256 to
-   * produce a stable `payloadDigest`. A random `op_<hex>` identifier is assigned
-   * and the record is stored for later retrieval via {@link getRecord}.
+   * produce a stable `payloadDigest`. A random `op_<hex>` identifier (16 hex
+   * characters from 8 random bytes) is assigned and the record is stored for
+   * later retrieval via {@link getRecord}.
    *
    * If an x402 `receipt` is supplied, the record status is `"VERIFIED"`;
-   * otherwise it is `"PENDING"`.
+   * otherwise it is `"PENDING"`. The record is immutable once stored, and its
+   * `timestamp` is the millisecond epoch time at which processing occurred.
    *
    * @param payload - Non-null, non-array object describing the operation.
    * @param receipt - Optional x402 payment receipt proving settlement.
@@ -86,6 +108,9 @@ export class FlashbotsMevTelemetryGuard {
   /**
    * Look up a previously processed operation by its identifier.
    *
+   * Only records created by this guard instance are visible; identifiers from
+   * other instances or prior process runs return `undefined`.
+   *
    * @param id - The operation identifier returned by {@link processOperation}.
    * @returns The matching {@link ExecutionRecord}, or `undefined` if unknown.
    */
@@ -95,6 +120,9 @@ export class FlashbotsMevTelemetryGuard {
 
   /**
    * Aggregate counts across all tracked execution records.
+   *
+   * Counts reflect the current in-memory `records` map for this instance at the
+   * time of the call, so results grow as {@link processOperation} is invoked.
    *
    * @returns `totalRecords` (all stored records) and `verifiedCount` (records
    *   whose status is `"VERIFIED"`).
